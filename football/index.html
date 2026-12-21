@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>วิเคราะห์บอลด้วยสถิติ</title>
-<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ แล้วระบบคำนวณโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
+<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ หรือพิมพ์ชื่อทีมจริงให้ Claude ค้นสถิติจากเว็บมากรอกให้ แล้วระบบคำนวณโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +66,16 @@ table.m th{background:var(--card);font-weight:600}
 .warn p{max-width:80ch;margin:6px 0 0}
 button{font:600 16px Kanit,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:0;background:var(--acc);color:#231c00;cursor:pointer}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.auto{background:#fff;color:#10201a;border-radius:14px;padding:16px;margin-top:22px}
+.auto h3{margin-bottom:6px}
+.auto label{color:#4d6157}
+.auto .grid{grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end}
+@media(max-width:600px){.auto .grid{grid-template-columns:minmax(0,1fr)}}
+.auto input{border-color:#c5d6cc}
+#st{font-size:15px;margin:10px 0 0;color:#4d6157}
+#src{font-size:14px;margin:6px 0 0;padding-left:20px}
+#src a{color:#0f6a35}
+button:disabled{opacity:.6;cursor:wait}
 button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 </style>
 </head>
@@ -76,6 +86,17 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 <h1>วิเคราะห์บอลด้วยสถิติ</h1>
 <p>กรอกตัวเลขของทั้งสองทีม แล้วระบบจะคำนวณประตูที่คาดว่าจะยิงได้ และแปลงเป็นโอกาสชนะ เสมอ และแพ้ ด้วยโมเดลปัวซอง (Poisson) ซึ่งนักวิเคราะห์ฟุตบอลใช้กันทั่วไป</p>
 <p class="note">ข้อมูลที่ใส่ไว้ให้เป็นทีมสมมติสำหรับดูตัวอย่าง แก้เป็นข้อมูลจริงได้ทุกช่อง (ข้อมูลหาได้จาก FBref, Understat, SofaScore)</p>
+
+<div class="auto" id="auto">
+  <h3>ไม่อยากกรอกเอง? ให้ Claude ค้นสถิติให้</h3>
+  <div class="grid">
+    <label for="qH">ทีมเหย้า (ชื่อจริง)<input type="text" id="qH" placeholder="เช่น Arsenal" autocomplete="off"></label>
+    <label for="qA">ทีมเยือน (ชื่อจริง)<input type="text" id="qA" placeholder="เช่น Chelsea" autocomplete="off"></label>
+    <button id="go" type="button">ค้นหาและกรอกให้</button>
+  </div>
+  <p id="st">ใส่ชื่อทีมภาษาอังกฤษจะค้นได้แม่นกว่า ใช้เวลาประมาณ 20–60 วินาที</p>
+  <ol id="src"></ol>
+</div>
 
 <div class="teams" id="teams"></div>
 
@@ -126,7 +147,7 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 
 <script>
 {
-const LH=1.50, LA=1.20; // ค่าเฉลี่ยลีก: ประตูทีมเหย้า/ทีมเยือนต่อนัด
+let LH=1.50, LA=1.20; // ค่าเฉลี่ยลีก: ประตูทีมเหย้า/ทีมเยือนต่อนัด
 const F={W:1,D:0,L:-1};
 const presets={
   ex1:[{n:"สิงห์แดง เอฟซี",gf:2.1,ga:0.8,xg:2.0,xga:0.9,f:"WWDWW",inj:false},{n:"เสือเหลือง ซิตี้",gf:1.0,ga:1.7,xg:1.1,xga:1.6,f:"LDLWL",inj:true}],
@@ -203,7 +224,42 @@ function calc(){
 
 function load(p){side.forEach((s,i)=>{const d=presets[p][i];$(s.k+"n").value=d.n;fld.forEach(([f])=>$(s.k+f).value=d[f]);[...d.f].forEach((r,j)=>$(s.k+"f"+j).value=r);$(s.k+"inj").checked=d.inj});calc()}
 ["ex1","ex2","ex3"].forEach(id=>$(id).addEventListener("click",()=>load(id)));
-document.addEventListener("input",calc);document.addEventListener("change",calc);
+document.addEventListener("input",e=>{if(e.target.closest(".team"))calc()});
+(async()=>{
+  const st=$("st"),go=$("go"),src=$("src");
+  const sample=await window.claude?.use?.("sample");
+  let ws=false;try{ws=!!(sample&&(await sample.limits()).webSearch)}catch(e){}
+  if(!sample){st.textContent="ฟีเจอร์ค้นหาอัตโนมัติใช้ได้เมื่อเปิดหน้านี้ใน claude.ai เท่านั้น";go.disabled=true;return}
+  if(!ws)st.textContent="บัญชีนี้ค้นเว็บไม่ได้ Claude จะตอบจากความรู้เดิม ตัวเลขอาจไม่เป็นปัจจุบัน";
+  const clamp=v=>{v=parseFloat(v);return isFinite(v)?Math.max(0,Math.min(6,v)).toFixed(2)*1:null};
+  go.addEventListener("click",async()=>{
+    const h=$("qH").value.trim(),a=$("qA").value.trim();
+    if(!h||!a){st.textContent="กรุณาใส่ชื่อทั้งสองทีม";return}
+    go.disabled=true;src.innerHTML="";st.textContent="กำลังค้นหาสถิติ...";
+    const today=new Date().toLocaleDateString("en-CA");
+    const prompt=`Today is ${today}. Find current-season football (soccer) stats for an upcoming match: HOME team "${h}" vs AWAY team "${a}".
+Return ONLY JSON:
+{"home":{"name":string,"gf":number,"ga":number,"xg":number,"xga":number,"form":string,"injury":boolean},
+ "away":{same keys},
+ "league":string,"league_home_avg":number,"league_away_avg":number,
+ "note":string,"sources":[{"url":string,"title":string}]}
+Rules: home team stats are per game in HOME matches only; away team stats per game in AWAY matches only (if split not found, use overall and say so in note). gf/ga = goals scored/conceded per game, xg/xga = expected goals for/against per game (if xG not found, copy gf/ga and say so). form = last 5 results in all competitions, oldest to newest, letters W/D/L only, exactly 5 chars. injury = true if a key starter is injured or suspended for this match. league_home_avg/league_away_avg = this league's average goals per game by home/away teams this season. note = 1-2 short sentences IN THAI about data freshness or gaps. Use only numbers you found; do not invent.`;
+    try{
+      const r=await sample.json(prompt,{webSearch:ws,modelTier:"default"});
+      const fill=(k,d)=>{if(!d)return;if(d.name)$(k+"n").value=String(d.name).slice(0,40);
+        for(const f of["gf","ga","xg","xga"]){const v=clamp(d[f]);if(v!=null)$(k+f).value=v}
+        const fm=String(d.form||"").toUpperCase().replace(/[^WDL]/g,"");if(fm.length===5)[...fm].forEach((c,j)=>$(k+"f"+j).value=c);
+        $(k+"inj").checked=!!d.injury};
+      fill("h",r.home);fill("a",r.away);
+      const lh=clamp(r.league_home_avg),la=clamp(r.league_away_avg);if(lh>.5)LH=lh;if(la>.5)LA=la;
+      calc();
+      st.textContent=`กรอกให้แล้ว${r.league?" ("+String(r.league).slice(0,40)+")":""} ค่าเฉลี่ยลีก: เหย้า ${LH} / เยือน ${LA} ลูกต่อนัด. ${r.note?String(r.note).slice(0,300):""} ตรวจตัวเลขก่อนใช้ แก้ได้ทุกช่อง`;
+      (Array.isArray(r.sources)?r.sources:[]).slice(0,6).forEach(x=>{const u=String(x?.url||"");if(!/^https?:\/\//.test(u))return;const li=document.createElement("li"),aa=document.createElement("a");aa.href=u;aa.target="_blank";aa.rel="noopener";aa.textContent=String(x.title||u).slice(0,90);li.append(aa);src.append(li)});
+    }catch(e){
+      st.textContent=e?.code==="not_granted"?"ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude":e?.code==="rate_limited"?"ใช้งานถี่เกินไป ลองใหม่อีกครั้งในอีกสักครู่":"ค้นหาไม่สำเร็จ ลองพิมพ์ชื่อทีมให้ชัดขึ้น แล้วกดอีกครั้ง";
+    }finally{go.disabled=false}
+  });
+})();document.addEventListener("change",calc);
 calc();
 }
 </script>
