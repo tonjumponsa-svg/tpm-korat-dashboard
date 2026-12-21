@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>วิเคราะห์บอลด้วยสถิติ</title>
-<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ หรือพิมพ์ชื่อทีมจริงให้ Claude ค้นสถิติจากเว็บมากรอกให้ แล้วระบบคำนวณการหมุนเวียนนักเตะ โอกาสยิงของผู้เล่นตัวหลัก และโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ บันทึกการทายแล้วใส่ผลจริงเพื่อวัดความแม่นและปรับโมเดลอัตโนมัติ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
+<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ หรือพิมพ์ชื่อทีมจริงให้ Claude ค้นสถิติจากเว็บมากรอกให้ แล้วระบบคำนวณการหมุนเวียนนักเตะ โอกาสยิงของผู้เล่นตัวหลัก และโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ ให้ Claude อ่านข่าวทีมเพื่ออัปเดตสถานะผู้เล่น บันทึกการทายแล้วใส่ผลจริงเพื่อวัดความแม่นและปรับโมเดลอัตโนมัติ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -72,9 +72,20 @@ button{font:600 16px Kanit,sans-serif;min-height:44px;padding:8px 16px;border-ra
 .auto .grid{grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end}
 @media(max-width:600px){.auto .grid{grid-template-columns:minmax(0,1fr)}}
 .auto input{border-color:#c5d6cc}
+.auto textarea{width:100%;font:16px Sarabun,sans-serif;padding:10px;border-radius:8px;border:1px solid #c5d6cc;margin:3px 0 10px;resize:vertical}
+.nws{margin-top:16px;padding-top:14px;border-top:1px solid #d5e2da}
+.nws>p{margin:0 0 10px;color:#4d6157}
+#nst{font-size:15px;margin:10px 0 0;color:#4d6157}
+#nl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+@media(max-width:700px){#nl{grid-template-columns:minmax(0,1fr)}}
+#nl>div{background:#f3f7f4;border-radius:10px;padding:12px}
+#nl h4{font:600 17px Kanit,sans-serif;margin:0 0 4px}
+#nl ul{margin:6px 0 0;padding-left:18px}
+#nl li{margin-bottom:4px}
+.cf{font-size:13px;color:#4d6157}
 #st{font-size:15px;margin:10px 0 0;color:#4d6157}
-#src{font-size:14px;margin:6px 0 0;padding-left:20px}
-#src a{color:#0f6a35}
+#src,#nsrc{font-size:14px;margin:6px 0 0;padding-left:20px}
+#src a,#nsrc a{color:#0f6a35}
 button:disabled{opacity:.6;cursor:wait}
 .sv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-top:14px}
 .sv label{width:11em}
@@ -143,6 +154,15 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
   </div>
   <p id="st">ใส่ชื่อทีมภาษาอังกฤษจะค้นได้แม่นกว่า ใช้เวลาประมาณ 20–60 วินาที</p>
   <ol id="src"></ol>
+  <div class="nws">
+    <h3>ข่าวทีมและรายชื่อที่คาด</h3>
+    <p>ผู้เล่นเปลี่ยนได้จนถึงก่อนเตะ กดปุ่มนี้ใกล้เวลาแข่งเพื่อให้ Claude อ่านข่าวล่าสุด เช่น แถลงข่าวโค้ช รายชื่อเจ็บหรือแบน รายชื่อตัวจริงที่คาดหรือที่ประกาศแล้ว แล้วอัปเดตผู้เล่นของทั้งสองทีมให้ หรือวางข่าวที่อ่านมาเองไว้ในช่องนี้ Claude จะใช้เฉพาะข่าวนั้น</p>
+    <label for="news">วางข่าวเอง (ไม่บังคับ)<textarea id="news" rows="3" maxlength="6000" placeholder="เช่น ข้อความแถลงข่าวก่อนเกม หรือรายชื่อตัวจริงที่ประกาศแล้ว"></textarea></label>
+    <button id="nw" type="button">อ่านข่าวทีมและอัปเดตรายชื่อ</button>
+    <p id="nst" role="status"></p>
+    <div id="nl"></div>
+    <ol id="nsrc" class="srcl"></ol>
+  </div>
 </div>
 
 <div class="seg" role="radiogroup" aria-label="รายการที่แข่ง"><span>รายการที่แข่ง</span>
@@ -281,6 +301,7 @@ const $=id=>document.getElementById(id);
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
 const pois=(k,l)=>{let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p};
 const pc=x=>(x*100).toFixed(0)+"%";
+const esc2=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 
 const comp=()=>document.querySelector("input[name=comp]:checked")?.value||"L";
 const clearP=k=>{for(let j=0;j<NP;j++){$(k+"p"+j+"n").value="";$(k+"p"+j+"x").value="";$(k+"p"+j+"s").value="s"}};
@@ -366,7 +387,7 @@ document.addEventListener("input",e=>{const m=/^([ha])n$/.exec(e.target.id);if(m
   const st=$("st"),go=$("go"),src=$("src");
   const sample=await window.claude?.use?.("sample");
   let ws=false;try{ws=!!(sample&&(await sample.limits()).webSearch)}catch(e){}
-  if(!sample){st.textContent="ฟีเจอร์ค้นหาอัตโนมัติใช้ได้เมื่อเปิดหน้านี้ใน claude.ai เท่านั้น";go.disabled=true;return}
+  if(!sample){st.textContent="ฟีเจอร์ค้นหาอัตโนมัติใช้ได้เมื่อเปิดหน้านี้ใน claude.ai เท่านั้น";go.disabled=true;$("nw").disabled=true;$("nst").textContent="การอ่านข่าวทีมใช้ได้เมื่อเปิดหน้านี้ใน claude.ai เท่านั้น";return}
   if(!ws)st.textContent="บัญชีนี้ค้นเว็บไม่ได้ Claude จะตอบจากความรู้เดิม ตัวเลขอาจไม่เป็นปัจจุบัน";
   const clamp=v=>{v=parseFloat(v);return isFinite(v)?Math.max(0,Math.min(6,v)).toFixed(2)*1:null};
   go.addEventListener("click",async()=>{
@@ -402,6 +423,45 @@ Rules: home team stats are per game in HOME matches only; away team stats per ga
     }catch(e){
       st.textContent=e?.code==="not_granted"?"ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude":e?.code==="rate_limited"?"ใช้งานถี่เกินไป ลองใหม่อีกครั้งในอีกสักครู่":"ค้นหาไม่สำเร็จ ลองพิมพ์ชื่อทีมให้ชัดขึ้น แล้วกดอีกครั้ง";
     }finally{go.disabled=false}
+  });
+
+  const nw=$("nw"),nst=$("nst"),nl=$("nl"),nsrc=$("nsrc");
+  const STI={start:"s",doubt:"r",bench:"b",out:"o"},CF={high:"มั่นใจสูง",medium:"มั่นใจปานกลาง",low:"ยังไม่แน่นอน"};
+  nw.addEventListener("click",async()=>{
+    const h=$("hn").value.trim(),a=$("an").value.trim(),txt=$("news").value.trim().slice(0,6000);
+    if(demo.h||demo.a){nst.textContent="ทีมตอนนี้เป็นทีมสมมติ ใส่ชื่อทีมจริงก่อน (พิมพ์เองหรือใช้ปุ่มค้นหาสถิติด้านบน)";return}
+    if(!h||!a){nst.textContent="กรุณาใส่ชื่อทั้งสองทีม";return}
+    if(!txt&&!ws){nst.textContent="บัญชีนี้ค้นเว็บไม่ได้ วางข่าวทีมในช่องด้านบนแทน";return}
+    nw.disabled=true;nl.innerHTML="";nsrc.innerHTML="";nst.textContent=txt?"กำลังอ่านข่าวที่วางไว้...":"กำลังค้นข่าวทีมล่าสุด...";
+    const today=new Date().toLocaleDateString("en-CA");
+    const prompt=`Today is ${today}. Upcoming football match: HOME "${h}" vs AWAY "${a}" (${{L:"league",B:"major cup",S:"minor cup"}[comp()]}).
+${txt?`Use ONLY the team news text below, supplied by the user. Do not search and do not add facts that are not in it, except xg90 which may be null.\n"""\n${txt}\n"""`:`Search the latest team news for both teams: injuries, suspensions, the managers' pre-match press conferences, predicted lineups from reputable outlets, and official lineups if already announced.`}
+Return ONLY JSON:
+{"home":{"players":[{"name":string,"xg90":number|null,"status":"start"|"doubt"|"bench"|"out","reason":string,"confidence":"high"|"medium"|"low"}],"summary":string},
+ "away":{same},
+ "lineups_confirmed":boolean,
+ "sources":[{"url":string,"title":string}]}
+Rules: for each team list at most 5 players: the most important attacking players (by non-penalty xG per 90 this season), replacing lower ones with any key attacker whose availability is in the news. Only real players in the club's current squad, named in the sources; never invent or guess a name. status: start = confirmed or widely predicted starter; doubt = fitness doubt or likely rotated; bench = expected substitute; out = injured, ill or suspended. confidence: high if official lineup or manager confirmed, medium if several predicted lineups agree, low otherwise. xg90 = non-penalty xG per 90 this season, or null if unknown. reason and summary in THAI, short (e.g. "เจ็บต้นขา โค้ชยืนยันไม่ทันเกมนี้"). summary = one or two sentences of the key team news.`;
+    try{
+      const r=await sample.json(prompt,{webSearch:!txt&&ws,modelTier:"default"});
+      const box=[];
+      for(const[k,d,c]of[["h",r.home,"var(--home)"],["a",r.away,"var(--away)"]]){
+        const pl=Array.isArray(d?.players)?d.players.filter(q=>q&&q.name).slice(0,NP):[];
+        const old={};for(let j=0;j<NP;j++){const n=$(k+"p"+j+"n").value.trim();if(n)old[n.toLowerCase()]=$(k+"p"+j+"x").value}
+        if(pl.length){clearP(k);setDemo(k,false);
+          pl.forEach((q,j)=>{const n=String(q.name).slice(0,40),x=parseFloat(q.xg90);$(k+"p"+j+"n").value=n;
+            $(k+"p"+j+"x").value=isFinite(x)?Math.max(0,Math.min(2,x)).toFixed(2):(old[n.toLowerCase()]||"");$(k+"p"+j+"s").value=STI[q.status]||"s"})}
+        const nm=$(k+"n").value;
+        box.push(`<div><h4><span class="dot" style="background:${c};display:inline-block;width:12px;height:12px;margin-right:6px"></span>${esc2(nm)}</h4>${d?.summary?`<div>${esc2(String(d.summary).slice(0,300))}</div>`:""}
+          ${pl.length?`<ul>${pl.map(q=>`<li><b>${esc2(String(q.name).slice(0,40))}</b> · ${ST[STI[q.status]||"s"]}${q.reason?" · "+esc2(String(q.reason).slice(0,140)):""} <span class="cf">(${CF[q.confidence]||CF.low})</span></li>`).join("")}</ul>`:`<p class="cf">ไม่พบข่าวผู้เล่น รายชื่อเดิมยังอยู่</p>`}</div>`);
+      }
+      nl.innerHTML=box.join("");calc();
+      const t=new Date().toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
+      nst.textContent=`อัปเดตรายชื่อเมื่อ ${t} น. ${r.lineups_confirmed?"รายชื่อตัวจริงประกาศแล้ว":"ยังเป็นรายชื่อที่คาด ควรกดอีกครั้งหลังประกาศตัวจริง (ราว 1 ชั่วโมงก่อนเตะ)"} ตรวจชื่อและสถานะก่อนใช้ แก้ได้ทุกช่อง`;
+      (Array.isArray(r.sources)?r.sources:[]).slice(0,8).forEach(x=>{const u=String(x?.url||"");if(!/^https?:\/\//.test(u))return;const li=document.createElement("li"),aa=document.createElement("a");aa.href=u;aa.target="_blank";aa.rel="noopener";aa.textContent=String(x.title||u).slice(0,90);li.append(aa);nsrc.append(li)});
+    }catch(e){
+      nst.textContent=e?.code==="not_granted"?"ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude":e?.code==="rate_limited"?"ใช้งานถี่เกินไป ลองใหม่อีกครั้งในอีกสักครู่":"อ่านข่าวไม่สำเร็จ ลองอีกครั้ง";
+    }finally{nw.disabled=false}
   });
 })();document.addEventListener("change",calc);
 calc();
