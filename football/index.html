@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>วิเคราะห์บอลด้วยสถิติ</title>
-<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ หรือพิมพ์ชื่อทีมจริงให้ Claude ค้นสถิติจากเว็บมากรอกให้ แล้วระบบคำนวณโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
+<meta name="claude:search" content="เครื่องมือวิเคราะห์ฟุตบอลแบบโต้ตอบ: กรอกสถิติของทีมเหย้าและทีมเยือน เช่น ประตูได้เสีย xG ฟอร์ม และผู้เล่นเจ็บ หรือพิมพ์ชื่อทีมจริงให้ Claude ค้นสถิติจากเว็บมากรอกให้ แล้วระบบคำนวณโอกาสชนะ เสมอ แพ้ ด้วยโมเดลปัวซอง พร้อมตารางสกอร์ที่น่าจะเกิดขึ้น สูง/ต่ำ 2.5 และทั้งสองทีมยิงได้ บันทึกการทายแล้วใส่ผลจริงเพื่อวัดความแม่นและปรับโมเดลอัตโนมัติ หน้าตาเป็นสนามหญ้าสีเขียวพร้อมแถบความน่าจะเป็น">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -76,6 +76,32 @@ button{font:600 16px Kanit,sans-serif;min-height:44px;padding:8px 16px;border-ra
 #src{font-size:14px;margin:6px 0 0;padding-left:20px}
 #src a{color:#0f6a35}
 button:disabled{opacity:.6;cursor:wait}
+.sv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-top:14px}
+.sv label{width:11em}
+#svm{font-size:15px;color:#e4f3ea}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:8px}
+@media(max-width:700px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kp div{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.kp b{display:block;font:800 30px Kanit,sans-serif;color:var(--ink)}
+.cb{display:grid;gap:8px;margin-top:8px}
+.cb .row{grid-template-columns:11em minmax(0,1fr) 7.5em}
+.cb .track{height:10px;margin:3px 0}
+.fill.act{background:var(--acc)}
+.tune{background:var(--card);border-radius:12px;padding:14px 16px;margin-top:16px}
+.tune p{margin:0 0 10px}
+.tune .chk{color:var(--ink);margin:0}
+.log{display:grid;gap:10px;margin-top:12px}
+.lg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) auto;gap:8px 14px;align-items:center;background:var(--card);border-radius:12px;padding:12px 14px}
+@media(max-width:760px){.lg{grid-template-columns:minmax(0,1fr)}}
+.lg small{display:block;color:var(--mut);font-size:13px}
+.lgr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lgr input{width:64px;margin:0;text-align:center;border:1px solid var(--bd)}
+.tag{padding:3px 10px;border-radius:99px;font:600 14px Kanit,sans-serif;color:#fff}
+.ok{background:#127a3e}.no{background:#d7263d}
+.scr{font:800 22px Kanit,sans-serif}
+button.sm{min-height:40px;padding:6px 12px;font-size:15px}
+button.del{background:transparent;color:var(--mut);border:1px solid var(--bd)}
+.empty{background:var(--card);border-radius:12px;padding:20px;color:var(--mut)}
 button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 </style>
 </head>
@@ -104,6 +130,11 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
   <div class="xg"><span id="nH">ทีมเหย้า</span><b id="lH">0.0</b><span>ประตูที่คาด</span><b id="lA">0.0</b><span id="nA">ทีมเยือน</span></div>
   <div class="bar" id="bar"></div>
   <div class="legend" id="legend"></div>
+  <div class="sv">
+    <label for="md">วันที่แข่ง<input type="date" id="md"></label>
+    <button id="save" type="button">บันทึกการทายนัดนี้</button>
+    <span id="svm" role="status"></span>
+  </div>
 </div>
 
 <div class="btns">
@@ -131,6 +162,30 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 </div>
 </section>
 
+<section class="band" id="track">
+<div class="wrap">
+<h2>สมุดบันทึกการทาย: โมเดลแม่นแค่ไหน</h2>
+<p class="cap" id="lgst">กำลังเตรียมที่เก็บบันทึก...</p>
+<div class="kp" id="kp"></div>
+<div class="cols" style="margin-top:20px">
+  <div>
+    <h3>ความมั่นใจตรงกับความจริงไหม</h3>
+    <p class="cap">แถบเขียวคือโอกาสที่โมเดลคาด แถบเหลืองคือสัดส่วนที่ทายถูกจริง ยิ่งยาวใกล้กันยิ่งดี</p>
+    <div class="cb" id="cb"></div>
+  </div>
+  <div>
+    <h3>ปรับโมเดลจากผลจริง</h3>
+    <div class="tune">
+      <p id="adv"></p>
+      <label class="chk"><input type="checkbox" id="usecal"> ใช้ค่าปรับจากผลจริงในการคำนวณ</label>
+    </div>
+  </div>
+</div>
+<h3 style="margin-top:24px">รายการที่บันทึก</h3>
+<div class="log" id="log"></div>
+</div>
+</section>
+
 <section class="band" style="background:var(--card)">
 <div class="wrap">
 <h2>ระบบคำนวณอย่างไร</h2>
@@ -147,7 +202,7 @@ button.ghost{background:transparent;color:#fff;border:2px solid var(--line)}
 
 <script>
 {
-let LH=1.50, LA=1.20; // ค่าเฉลี่ยลีก: ประตูทีมเหย้า/ทีมเยือนต่อนัด
+let LH=1.50, LA=1.20, useCal=false, cal={h:1,a:1,n:0}, cur=null; // ค่าเฉลี่ยลีก: ประตูทีมเหย้า/ทีมเยือนต่อนัด
 const F={W:1,D:0,L:-1};
 const presets={
   ex1:[{n:"สิงห์แดง เอฟซี",gf:2.1,ga:0.8,xg:2.0,xga:0.9,f:"WWDWW",inj:false},{n:"เสือเหลือง ซิตี้",gf:1.0,ga:1.7,xg:1.1,xga:1.6,f:"LDLWL",inj:true}],
@@ -184,7 +239,7 @@ function calc(){
   const fm=t=>1+Math.max(-.1,Math.min(.1,t.form*0.02));
   let lH=attH*defA*LH*fm(H)*(H.inj?.9:1);
   let lA=attA*defH*LA*fm(A)*(A.inj?.9:1);
-  lH=Math.max(.1,lH);lA=Math.max(.1,lA);
+  const rH=Math.max(.1,lH),rA=Math.max(.1,lA);lH=rH*(useCal?cal.h:1);lA=rA*(useCal?cal.a:1);
 
   const N=6;let w=0,d=0,l=0,o25=0,btts=0,o15=0,cs=0;const m=[],list=[];
   for(let i=0;i<=N;i++){m[i]=[];for(let j=0;j<=N;j++){
@@ -206,6 +261,7 @@ function calc(){
   $("mx").innerHTML=t;
   $("top").innerHTML=list.sort((a,b)=>b[2]-a[2]).slice(0,4).map(([i,j,p])=>`<div><b>${i}-${j}</b>${pc(p)}</div>`).join("");
 
+  const best=list[0];cur={home:H.n,away:A.n,rH,rA,lH,lA,w,d,l,o25,top:[best[0],best[1]]};
   const mk=[["สูงกว่า 1.5 ประตู",o15],["สูงกว่า 2.5 ประตู",o25],["ทั้งสองทีมยิงได้",btts],["ทีมเหย้าคลีนชีต",cs],["ทีมเหย้าไม่แพ้",w+d],["ทีมเยือนไม่แพ้",l+d]];
   $("mk").innerHTML=mk.map(([n,p])=>`<div class="row"><span>${n}</span><div class="track"><div class="fill" style="width:${p*100}%"></div></div><span>${pc(p)}</span></div>`).join("");
 
@@ -216,9 +272,9 @@ function calc(){
     `<b>รวมประตูจริงกับ xG</b> เพื่อลดผลจากโชค: พลังบุก ${esc(H.n)} = (${num("hgf")} + ${num("hxg")}) ÷ 2 = <code>${H.att.toFixed(2)}</code> · พลังบุก ${esc(A.n)} = <code>${A.att.toFixed(2)}</code>`,
     `<b>เทียบกับค่าเฉลี่ยลีก</b> (เหย้ายิง ${LH} ลูก, เยือนยิง ${LA} ลูกต่อนัด): ความแรงเกมรุกเหย้า <code>${attH.toFixed(2)}</code> เกมรับทีมเยือน <code>${defA.toFixed(2)}</code> · ค่ามากกว่า 1 แปลว่าดีกว่า (หรือรับแย่กว่า) ค่าเฉลี่ย`,
     `<b>คำนวณประตูที่คาดว่าจะยิง</b>: ${esc(H.n)} = ${attH.toFixed(2)} × ${defA.toFixed(2)} × ${LH} = <code>${(attH*defA*LH).toFixed(2)}</code> · ${esc(A.n)} = ${attA.toFixed(2)} × ${defH.toFixed(2)} × ${LA} = <code>${(attA*defH*LA).toFixed(2)}</code>`,
-    `<b>ปรับตามฟอร์มและผู้เล่นเจ็บ</b>: ฟอร์มปรับได้ไม่เกิน ±10% (นัดล่าสุดมีน้ำหนักมากที่สุด) ขาดตัวหลักลด 10% ได้ค่าสุดท้าย <code>${lH.toFixed(2)}</code> ต่อ <code>${lA.toFixed(2)}</code>`,
+    `<b>ปรับตามฟอร์มและผู้เล่นเจ็บ</b>: ฟอร์มปรับได้ไม่เกิน ±10% (นัดล่าสุดมีน้ำหนักมากที่สุด) ขาดตัวหลักลด 10% ${useCal?`และคูณค่าปรับจากผลจริง (×${cal.h.toFixed(2)} / ×${cal.a.toFixed(2)}) `:""}ได้ค่าสุดท้าย <code>${lH.toFixed(2)}</code> ต่อ <code>${lA.toFixed(2)}</code>`,
     `<b>แปลงเป็นความน่าจะเป็นด้วยปัวซอง</b>: P(ยิง k ลูก) = e<sup>−λ</sup> λ<sup>k</sup> ÷ k! แล้วคูณโอกาสของสองทีมเพื่อได้ทุกสกอร์ในตาราง จากนั้นรวมช่องที่ทีมเหย้านำ เสมอ และทีมเยือนนำ`,
-    `<b>ตรวจสอบตัวเองย้อนหลัง</b>: จดผลที่คำนวณกับผลจริงทุกนัด ถ้าคาดว่า 60% ก็ควรถูกประมาณ 6 ใน 10 นัด ถ้าไม่ใช่ ให้ปรับน้ำหนักของฟอร์มหรือค่าเฉลี่ยลีก`
+    `<b>ตรวจสอบตัวเองย้อนหลัง</b>: กดบันทึกการทายแล้วใส่ผลจริงหลังจบเกม ถ้าคาดว่า 60% ก็ควรถูกประมาณ 6 ใน 10 นัด ครบ 10 นัดระบบจะคำนวณค่าปรับให้เกมรุกของทีมเหย้าและทีมเยือนตรงกับประตูที่เกิดขึ้นจริง`
   ].map(x=>`<li>${x}</li>`).join("");
 }
 
@@ -261,6 +317,120 @@ Rules: home team stats are per game in HOME matches only; away team stats per ga
   });
 })();document.addEventListener("change",calc);
 calc();
+
+// ---------- สมุดบันทึกการทาย ----------
+const LS="fb-log-v1",E=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let rows=[],col=null,pend=false;
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+$("md").value=today();
+try{useCal=localStorage.getItem("fb-cal")==="1"}catch(e){}
+$("usecal").checked=useCal;
+const lsPut=()=>{try{localStorage.setItem(LS,JSON.stringify(rows))}catch(e){}};
+const newId=()=>"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function put(r){const{id,...b}=r;if(col)await col.doc(id).set(b);else{const i=rows.findIndex(x=>x.id===id);i<0?rows.push(r):rows[i]=r;lsPut();render()}}
+async function del(id){if(col)await col.doc(id).delete();else{rows=rows.filter(x=>x.id!==id);lsPut();render()}}
+const errMsg=e=>e?.code==="quota_exceeded"?"พื้นที่เก็บเต็ม ลบบันทึกเก่าก่อน":"บันทึกไม่สำเร็จ ลองอีกครั้ง";
+const pick=r=>r.pH>=r.pD&&r.pH>=r.pA?"H":r.pA>=r.pD?"A":"D";
+const res=r=>r.aH>r.aA?"H":r.aH<r.aA?"A":"D";
+const RN={H:"เหย้าชนะ",D:"เสมอ",A:"เยือนชนะ"};
+
+$("save").addEventListener("click",async()=>{
+  if(!cur)return;const c=cur,f=x=>+x.toFixed(4);
+  const r={id:newId(),date:$("md").value||today(),home:String(c.home).slice(0,40),away:String(c.away).slice(0,40),rH:f(c.rH),rA:f(c.rA),lH:f(c.lH),lA:f(c.lA),pH:f(c.w),pD:f(c.d),pA:f(c.l),o25:f(c.o25),top:c.top,cal:useCal,created:new Date().toISOString(),aH:null,aA:null};
+  $("save").disabled=true;
+  try{await put(r);$("svm").textContent="บันทึกแล้ว ใส่ผลจริงได้ในสมุดบันทึกด้านล่างหลังจบเกม"}catch(e){$("svm").textContent=errMsg(e)}
+  $("save").disabled=false;
+});
+$("usecal").addEventListener("change",e=>{useCal=e.target.checked;try{localStorage.setItem("fb-cal",useCal?"1":"0")}catch(x){}calc()});
+
+$("log").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const el=b.closest(".lg"),r=rows.find(x=>x.id===el.dataset.id);if(!r)return;
+  try{
+    if(b.dataset.a==="del"){if(b.dataset.sure){await del(r.id)}else{b.dataset.sure=1;b.textContent="กดอีกครั้งเพื่อลบ"}}
+    else if(b.dataset.a==="edit"){await put({...r,aH:null,aA:null})}
+    else if(b.dataset.a==="res"){
+      const h=parseInt(el.querySelector(".ih").value),a=parseInt(el.querySelector(".ia").value);
+      if(!(h>=0&&a>=0&&h<20&&a<20)){b.textContent="ใส่สกอร์ให้ครบ";return}
+      b.disabled=true;await put({...r,aH:h,aA:a});
+    }
+  }catch(x){b.textContent=errMsg(x);b.disabled=false}
+});
+$("log").addEventListener("focusout",()=>setTimeout(()=>{if(pend&&!$("log").contains(document.activeElement)){pend=false;render()}}));
+
+function render(){
+  const ae=document.activeElement;
+  if(ae&&ae.tagName==="INPUT"&&$("log").contains(ae)){pend=true;stats();return}
+  const L=[...rows].sort((a,b)=>(String(b.date)+b.created).localeCompare(String(a.date)+a.created));
+  $("log").innerHTML=L.length?L.map(r=>{
+    const done=r.aH!=null,ok=done&&pick(r)===res(r),ex=done&&r.top?.[0]===r.aH&&r.top?.[1]===r.aA;
+    return `<div class="lg" data-id="${E(r.id)}"><div><b>${E(r.home)} – ${E(r.away)}</b><small>${E(r.date)}${r.cal?" · ใช้ค่าปรับ":""}</small></div>
+    <div>ทาย <b>${RN[pick(r)]}</b> · ${pc(r.pH)} / ${pc(r.pD)} / ${pc(r.pA)}<small>สกอร์ที่น่าจะเป็นที่สุด ${E((r.top||[]).join("-"))} · ประตูที่คาด ${(+r.lH).toFixed(1)}–${(+r.lA).toFixed(1)}</small></div>
+    <div class="lgr">${done?`<span class="scr">${+r.aH}-${+r.aA}</span><span class="tag ${ok||ex?"ok":"no"}">${ex?"สกอร์ถูกเป๊ะ":ok?"ทายถูก":"ทายผิด"}</span><button class="sm del" data-a="edit" type="button">แก้ผล</button>`
+      :`<input class="ih" type="number" min="0" max="19" inputmode="numeric" aria-label="ประตูทีมเหย้า"><span>-</span><input class="ia" type="number" min="0" max="19" inputmode="numeric" aria-label="ประตูทีมเยือน"><button class="sm" data-a="res" type="button">บันทึกผลจริง</button>`}
+      <button class="sm del" data-a="del" type="button">ลบ</button></div></div>`}).join("")
+    :`<div class="empty">ยังไม่มีบันทึก กด "บันทึกการทายนัดนี้" ในกล่องผลด้านบน แล้วกลับมาใส่สกอร์จริงหลังจบเกม</div>`;
+  stats();
+}
+
+function stats(){
+  const D=rows.filter(r=>r.aH!=null),n=D.length;
+  let hit=0,ex=0,br=0,bb=0,o=0,sH=0,sA=0,eH=0,eA=0,pd=0,dr=0;
+  const B=[[0,.5,"มั่นใจน้อย (<50%)"],[.5,.65,"ปานกลาง (50–65%)"],[.65,.8,"สูง (65–80%)"],[.8,1.01,"สูงมาก (80%+)"]].map(x=>({lo:x[0],hi:x[1],t:x[2],n:0,p:0,h:0}));
+  const base={H:.45,D:.26,A:.29};
+  for(const r of D){
+    const k=pick(r),a=res(r),P={H:r.pH,D:r.pD,A:r.pA},pk=P[k];
+    if(k===a)hit++;if(r.top?.[0]===r.aH&&r.top?.[1]===r.aA)ex++;
+    for(const x of["H","D","A"]){br+=(P[x]-(x===a?1:0))**2;bb+=(base[x]-(x===a?1:0))**2}
+    if((r.o25>.5)===(r.aH+r.aA>2))o++;
+    sH+=r.aH;sA+=r.aA;eH+=+r.rH;eA+=+r.rA;pd+=r.pD;if(a==="D")dr++;
+    const b=B.find(b=>pk>=b.lo&&pk<b.hi);if(b){b.n++;b.p+=pk;b.h+=k===a?1:0}
+  }
+  const cl=v=>Math.max(.7,Math.min(1.3,v));
+  const ready=n>=10;
+  const nc=ready?{h:cl((sH+8)/(eH+8)),a:cl((sA+8)/(eA+8)),n}:{h:1,a:1,n};
+  const changed=nc.h!==cal.h||nc.a!==cal.a;cal=nc;
+  $("usecal").disabled=!ready;
+  if(changed&&useCal)calc();
+  const skill=n?1-br/bb:0;
+  $("kp").innerHTML=[
+    [`${n}<small style="font-size:16px"> / ${rows.length}</small>`,"นัดที่ใส่ผลจริงแล้ว"],
+    [n?pc(hit/n):"–","ทายผลแพ้ชนะถูก"],
+    [n?pc(ex/n):"–","ทายสกอร์ถูกเป๊ะ"],
+    [n?(skill>=0?"+":"")+(skill*100).toFixed(0)+"%":"–","ดีกว่าการเดาจากค่าเฉลี่ยลีก (Brier)"]
+  ].map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join("");
+  $("cb").innerHTML=n?B.filter(b=>b.n).map(b=>`<div class="row"><span>${b.t}<small style="display:block;color:var(--mut);font-size:13px">${b.n} นัด</small></span><div><div class="track"><div class="fill" style="width:${b.p/b.n*100}%"></div></div><div class="track"><div class="fill act" style="width:${b.h/b.n*100}%"></div></div></div><span>คาด ${pc(b.p/b.n)}<br>จริง ${pc(b.h/b.n)}</span></div>`).join("")
+    +`<div class="row"><span>ทายสูง/ต่ำ 2.5</span><div class="track"><div class="fill act" style="width:${o/n*100}%"></div></div><span>ถูก ${pc(o/n)}</span></div>`
+    :`<div class="empty">จะแสดงเมื่อใส่ผลจริงอย่างน้อย 1 นัด</div>`;
+  let t;
+  if(!ready)t=`ใส่ผลจริงอีก ${10-n} นัด ระบบจะเริ่มเทียบประตูที่คาดกับประตูจริง แล้วคำนวณค่าปรับให้อัตโนมัติ`;
+  else{
+    t=`จาก ${n} นัด โมเดลคาดทีมเหย้ายิงเฉลี่ย ${(eH/n).toFixed(2)} ลูก จริง ${(sH/n).toFixed(2)} ลูก → ค่าปรับ ×${cal.h.toFixed(2)} · ทีมเยือนคาด ${(eA/n).toFixed(2)} จริง ${(sA/n).toFixed(2)} → ×${cal.a.toFixed(2)}.`;
+    const gap=dr/n-pd/n;
+    t+=gap>.06?` ผลเสมอเกิดจริง ${pc(dr/n)} แต่โมเดลคาดเฉลี่ย ${pc(pd/n)} แปลว่าประเมินการเสมอต่ำไป ซึ่งเป็นจุดอ่อนที่พบบ่อยของโมเดลปัวซอง ระวังเกมที่สูสี`
+      :gap<-.06?` ผลเสมอเกิดน้อยกว่าที่คาด (${pc(dr/n)} เทียบกับ ${pc(pd/n)})`:` อัตราเสมอใกล้เคียงกับที่คาด (${pc(dr/n)})`;
+    t+=` ค่าปรับคำนวณแบบระวัง ไม่เกิน ±30% และจะแม่นขึ้นเมื่อมีข้อมูลมากขึ้น`;
+  }
+  $("adv").textContent=t;
+}
+render();
+
+(async()=>{
+  const st=$("lgst");
+  const[db,user]=await Promise.all([window.claude?.use?.("db"),window.claude?.use?.("user")]);
+  let uid=null;try{uid=user?await user.id():null}catch(e){}
+  if(db&&uid){
+    col=db.collection("data/users/"+uid);st.textContent="กำลังโหลดบันทึก...";
+    const tm=setTimeout(()=>{st.textContent="ยังเชื่อมต่อที่เก็บบันทึกไม่ได้ ข้อมูลที่เห็นอาจไม่ล่าสุด"},10000);
+    col.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);st.textContent="บันทึกเก็บในบัญชีของคุณเท่านั้น เปิดจากเครื่องไหนก็เห็น คนอื่นที่เปิดหน้านี้มองไม่เห็น"}
+      rows=s.docs.map(d=>({...d.data(),id:d.id}));render()},
+      e=>{clearTimeout(tm);st.textContent="โหลดบันทึกไม่ได้ในตอนนี้"});
+  }else{
+    try{rows=JSON.parse(localStorage.getItem(LS)||"[]")}catch(e){rows=[]}
+    st.textContent="บันทึกเก็บในเบราว์เซอร์นี้เท่านั้น (เปิดใน claude.ai เพื่อเก็บไว้ในบัญชี)";render();
+  }
+})();
+
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
